@@ -201,10 +201,10 @@
         <member name="T:MonixOne.Inbox.InboxHistoryPage">
             <summary>
             Согласованный снимок события и страница его долговечной истории.
-            JSON содержит имена полей в snake_case; raw_payload представлен в Base64.
+            JSON содержит имена полей в camelCase; rawPayload представлен в Base64.
             </summary>
             <param name="Inbox">
-            Исходное событие и текущий статус, включая run_id и бюджет попыток.
+            Исходное событие и текущий статус, включая runId и бюджет попыток.
             Null для некорректного сообщения, которое не попало в inbox.
             </param>
             <param name="ConsumerState">
@@ -213,11 +213,11 @@
             </param>
             <param name="DeadLetter">
             Выбранная DLQ-запись при чтении по её id.
-            При чтении по inbox_id DLQ-записи доступны через Entries.
+            При чтении по inboxId DLQ-записи доступны через Entries.
             </param>
             <param name="Entries">
             Записи журнала по возрастанию id с полными связанными попытками и DLQ.
-            История включает все run_id, а не только текущий прогон.
+            История включает все runId, а не только текущий прогон.
             </param>
             <param name="NextJournalId">
             Последний возвращённый id для следующей страницы.
@@ -227,10 +227,10 @@
         <member name="M:MonixOne.Inbox.InboxHistoryPage.#ctor(System.Nullable{System.Text.Json.JsonElement},System.Nullable{System.Text.Json.JsonElement},System.Nullable{System.Text.Json.JsonElement},System.Collections.Generic.IReadOnlyList{MonixOne.Inbox.InboxHistoryEntry},System.Nullable{System.Int64})">
             <summary>
             Согласованный снимок события и страница его долговечной истории.
-            JSON содержит имена полей в snake_case; raw_payload представлен в Base64.
+            JSON содержит имена полей в camelCase; rawPayload представлен в Base64.
             </summary>
             <param name="Inbox">
-            Исходное событие и текущий статус, включая run_id и бюджет попыток.
+            Исходное событие и текущий статус, включая runId и бюджет попыток.
             Null для некорректного сообщения, которое не попало в inbox.
             </param>
             <param name="ConsumerState">
@@ -239,11 +239,11 @@
             </param>
             <param name="DeadLetter">
             Выбранная DLQ-запись при чтении по её id.
-            При чтении по inbox_id DLQ-записи доступны через Entries.
+            При чтении по inboxId DLQ-записи доступны через Entries.
             </param>
             <param name="Entries">
             Записи журнала по возрастанию id с полными связанными попытками и DLQ.
-            История включает все run_id, а не только текущий прогон.
+            История включает все runId, а не только текущий прогон.
             </param>
             <param name="NextJournalId">
             Последний возвращённый id для следующей страницы.
@@ -252,7 +252,7 @@
         </member>
         <member name="P:MonixOne.Inbox.InboxHistoryPage.Inbox">
             <summary>
-            Исходное событие и текущий статус, включая run_id и бюджет попыток.
+            Исходное событие и текущий статус, включая runId и бюджет попыток.
             Null для некорректного сообщения, которое не попало в inbox.
             </summary>
         </member>
@@ -265,13 +265,13 @@
         <member name="P:MonixOne.Inbox.InboxHistoryPage.DeadLetter">
             <summary>
             Выбранная DLQ-запись при чтении по её id.
-            При чтении по inbox_id DLQ-записи доступны через Entries.
+            При чтении по inboxId DLQ-записи доступны через Entries.
             </summary>
         </member>
         <member name="P:MonixOne.Inbox.InboxHistoryPage.Entries">
             <summary>
             Записи журнала по возрастанию id с полными связанными попытками и DLQ.
-            История включает все run_id, а не только текущий прогон.
+            История включает все runId, а не только текущий прогон.
             </summary>
         </member>
         <member name="P:MonixOne.Inbox.InboxHistoryPage.NextJournalId">

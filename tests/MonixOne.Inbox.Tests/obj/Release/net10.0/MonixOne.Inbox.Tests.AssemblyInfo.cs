@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MonixOne.Inbox.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2faca79ae34bebc733e823c1cc948d22b18006be")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6ba6df6d38e1f463ca4c90012408b0f6756bee4e")]
 [assembly: System.Reflection.AssemblyProductAttribute("MonixOne.Inbox.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MonixOne.Inbox.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

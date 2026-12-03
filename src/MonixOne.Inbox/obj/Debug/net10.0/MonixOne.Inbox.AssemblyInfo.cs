@@ -15,11 +15,11 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCopyrightAttribute("Copyright (c) 2026 Shulyakovskiy Evgeniy")]
 [assembly: System.Reflection.AssemblyDescriptionAttribute(("Ordered inbox for .NET 10, EF Core, PostgreSQL and NATS JetStream with transactio" +
     "nal handlers, per-key ordering, deduplication, retries and dead-letter storage."))]
-[assembly: System.Reflection.AssemblyFileVersionAttribute("1.1.1.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.1.1+4340b9623ec00cb5c7b294ea098a50ff16e61772")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.1.3.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.1.3+52cac2d5b601de80a5f79f9539392d69ecd90806")]
 [assembly: System.Reflection.AssemblyProductAttribute("MonixOne.Inbox")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MonixOne.Inbox")]
-[assembly: System.Reflection.AssemblyVersionAttribute("1.1.1.0")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.1.3.0")]
 [assembly: System.Reflection.AssemblyMetadataAttribute("RepositoryUrl", "https://github.com/Shulyakovskiy/MonixOne.Inbox")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MonixOne.Inbox.Tests")]
 

@@ -45,7 +45,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "10.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -59,34 +59,34 @@
             },
             "Microsoft.Extensions.Hosting": {
               "target": "Package",
-              "version": "[10.0.12, )",
+              "version": "[10.0.14, )",
               "versionCentrallyManaged": true
             }
           },
           "centralPackageVersions": {
-            "Dapper": "2.1.79",
+            "Dapper": "2.1.89",
             "JetBrains.Annotations": "2026.2.0",
-            "linq2db": "6.5.0",
-            "linq2db.EntityFrameworkCore": "10.6.0",
-            "Microsoft.EntityFrameworkCore.Relational": "10.0.12",
-            "Microsoft.Extensions.Configuration.Binder": "10.0.12",
-            "Microsoft.Extensions.DependencyInjection": "10.0.12",
-            "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.0",
-            "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "10.0.0",
-            "Microsoft.Extensions.Hosting": "10.0.12",
-            "Microsoft.Extensions.Hosting.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Logging": "10.0.12",
-            "Microsoft.Extensions.Logging.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Options.ConfigurationExtensions": "10.0.12",
-            "Microsoft.NET.Test.Sdk": "18.9.0",
-            "NATS.Client.JetStream": "3.3.0",
+            "linq2db": "6.5.1",
+            "linq2db.EntityFrameworkCore": "10.7.0",
+            "Microsoft.EntityFrameworkCore.Relational": "10.0.14",
+            "Microsoft.Extensions.Configuration.Binder": "10.0.14",
+            "Microsoft.Extensions.DependencyInjection": "10.0.14",
+            "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.14",
+            "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Hosting": "10.0.14",
+            "Microsoft.Extensions.Hosting.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Logging": "10.0.14",
+            "Microsoft.Extensions.Logging.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Options.ConfigurationExtensions": "10.0.14",
+            "Microsoft.NET.Test.Sdk": "18.11.0",
+            "NATS.Client.JetStream": "3.3.1",
             "Npgsql": "10.0.3",
             "Npgsql.EntityFrameworkCore.PostgreSQL": "10.0.3",
             "Shouldly": "4.3.0",
-            "Testcontainers.PostgreSql": "4.14.0",
-            "xunit.runner.visualstudio": "4.0.0",
-            "xunit.v3": "4.0.0"
+            "Testcontainers.PostgreSql": "4.16.0",
+            "xunit.runner.visualstudio": "4.0.1",
+            "xunit.v3": "4.0.2"
           },
           "imports": [
             "net461",
@@ -104,7 +104,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/10.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/10.0.403/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",
@@ -383,7 +383,7 @@
       }
     },
     "/Volumes/EXT-DATA/GIT/BeetRoute/GIT/nuget/MonixOne.Inbox/src/MonixOne.Inbox/MonixOne.Inbox.csproj": {
-      "version": "1.1.1",
+      "version": "1.1.3",
       "restore": {
         "projectUniqueName": "/Volumes/EXT-DATA/GIT/BeetRoute/GIT/nuget/MonixOne.Inbox/src/MonixOne.Inbox/MonixOne.Inbox.csproj",
         "projectName": "MonixOne.Inbox",
@@ -419,7 +419,7 @@
           "auditLevel": "low",
           "auditMode": "all"
         },
-        "SdkAnalysisLevel": "10.0.100"
+        "SdkAnalysisLevel": "10.0.400"
       },
       "frameworks": {
         "net10.0": {
@@ -428,27 +428,27 @@
           "dependencies": {
             "Microsoft.EntityFrameworkCore.Relational": {
               "target": "Package",
-              "version": "[10.0.12, )",
+              "version": "[10.0.14, )",
               "versionCentrallyManaged": true
             },
             "Microsoft.Extensions.Configuration.Binder": {
               "target": "Package",
-              "version": "[10.0.12, )",
+              "version": "[10.0.14, )",
               "versionCentrallyManaged": true
             },
             "Microsoft.Extensions.Hosting.Abstractions": {
               "target": "Package",
-              "version": "[10.0.12, )",
+              "version": "[10.0.14, )",
               "versionCentrallyManaged": true
             },
             "Microsoft.Extensions.Logging": {
               "target": "Package",
-              "version": "[10.0.12, )",
+              "version": "[10.0.14, )",
               "versionCentrallyManaged": true
             },
             "NATS.Client.JetStream": {
               "target": "Package",
-              "version": "[3.3.0, )",
+              "version": "[3.3.1, )",
               "versionCentrallyManaged": true
             },
             "Npgsql.EntityFrameworkCore.PostgreSQL": {
@@ -458,39 +458,39 @@
             },
             "linq2db": {
               "target": "Package",
-              "version": "[6.5.0, )",
+              "version": "[6.5.1, )",
               "versionCentrallyManaged": true
             },
             "linq2db.EntityFrameworkCore": {
               "target": "Package",
-              "version": "[10.6.0, )",
+              "version": "[10.7.0, )",
               "versionCentrallyManaged": true
             }
           },
           "centralPackageVersions": {
-            "Dapper": "2.1.79",
+            "Dapper": "2.1.89",
             "JetBrains.Annotations": "2026.2.0",
-            "linq2db": "6.5.0",
-            "linq2db.EntityFrameworkCore": "10.6.0",
-            "Microsoft.EntityFrameworkCore.Relational": "10.0.12",
-            "Microsoft.Extensions.Configuration.Binder": "10.0.12",
-            "Microsoft.Extensions.DependencyInjection": "10.0.12",
-            "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.0",
-            "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "10.0.0",
-            "Microsoft.Extensions.Hosting": "10.0.12",
-            "Microsoft.Extensions.Hosting.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Logging": "10.0.12",
-            "Microsoft.Extensions.Logging.Abstractions": "10.0.12",
-            "Microsoft.Extensions.Options.ConfigurationExtensions": "10.0.12",
-            "Microsoft.NET.Test.Sdk": "18.9.0",
-            "NATS.Client.JetStream": "3.3.0",
+            "linq2db": "6.5.1",
+            "linq2db.EntityFrameworkCore": "10.7.0",
+            "Microsoft.EntityFrameworkCore.Relational": "10.0.14",
+            "Microsoft.Extensions.Configuration.Binder": "10.0.14",
+            "Microsoft.Extensions.DependencyInjection": "10.0.14",
+            "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.14",
+            "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Hosting": "10.0.14",
+            "Microsoft.Extensions.Hosting.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Logging": "10.0.14",
+            "Microsoft.Extensions.Logging.Abstractions": "10.0.14",
+            "Microsoft.Extensions.Options.ConfigurationExtensions": "10.0.14",
+            "Microsoft.NET.Test.Sdk": "18.11.0",
+            "NATS.Client.JetStream": "3.3.1",
             "Npgsql": "10.0.3",
             "Npgsql.EntityFrameworkCore.PostgreSQL": "10.0.3",
             "Shouldly": "4.3.0",
-            "Testcontainers.PostgreSql": "4.14.0",
-            "xunit.runner.visualstudio": "4.0.0",
-            "xunit.v3": "4.0.0"
+            "Testcontainers.PostgreSql": "4.16.0",
+            "xunit.runner.visualstudio": "4.0.1",
+            "xunit.v3": "4.0.2"
           },
           "imports": [
             "net461",
@@ -508,7 +508,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/10.0.100/PortableRuntimeIdentifierGraph.json",
+          "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/10.0.403/PortableRuntimeIdentifierGraph.json",
           "packagesToPrune": {
             "Microsoft.CSharp": "(,4.7.32767]",
             "Microsoft.VisualBasic": "(,10.4.32767]",
