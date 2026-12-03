@@ -45,8 +45,7 @@ internal sealed class InboxCatalog<TDbContext>
 
         foreach (var descriptor in registration.Handlers)
         {
-            var local =
-                configuration.Handlers.GetValueOrDefault(descriptor.Id)
+            var local = configuration.Handlers.GetValueOrDefault(descriptor.Id)
                 ?? new InboxHandlerOptions();
             descriptor.Configure?.Invoke(local);
             var processing = InboxProcessingSettings

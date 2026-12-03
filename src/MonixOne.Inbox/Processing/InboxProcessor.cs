@@ -510,10 +510,9 @@ internal sealed class InboxProcessor<TDbContext>(
         try
         {
             using var json = JsonDocument.Parse(row.Envelope);
-            result =
-                await handler
-                    .Resolve(services)
-                    .HandleAsync(context, json.RootElement, deadline.Token)
+            result = await handler
+                .Resolve(services)
+                .HandleAsync(context, json.RootElement, deadline.Token)
                 ?? throw new InvalidOperationException("Business handler returned null.");
             token.ThrowIfCancellationRequested();
             deadline.Token.ThrowIfCancellationRequested();
@@ -913,8 +912,7 @@ internal sealed class InboxProcessor<TDbContext>(
         TimeSpan? explicitDelay
     )
     {
-        var milliseconds =
-            explicitDelay?.TotalMilliseconds
+        var milliseconds = explicitDelay?.TotalMilliseconds
             ?? Math.Min(
                 settings.MaxDelay.TotalMilliseconds,
                 settings.InitialDelay.TotalMilliseconds

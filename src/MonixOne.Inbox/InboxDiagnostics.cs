@@ -72,8 +72,7 @@ public sealed class InboxDiagnostics(ILogger<InboxDiagnostics> logger) : IDispos
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            attemptId =
-                _attemptId
+            attemptId = _attemptId
                 ?? throw new InvalidOperationException("No active OrderedInbox business attempt.");
             var bytes = JsonSerializer.SerializeToUtf8Bytes(
                 new

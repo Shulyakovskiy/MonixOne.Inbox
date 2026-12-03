@@ -18,15 +18,12 @@ public sealed class RegistrationTests
         services
             .AddOrderedInbox<TestDb>()
             .AddHandler<TestHandler>("locations", h => Subscribe(h, "locations"))
-            .AddHandler<TestHandler>(
-                "products",
-                h =>
-                {
-                    Subscribe(h, "products");
-                    h.Retry.MaxAttempts = 3;
-                    h.GapTimeout = TimeSpan.FromSeconds(3);
-                }
-            );
+            .AddHandler<TestHandler>("products", h =>
+            {
+                Subscribe(h, "products");
+                h.Retry.MaxAttempts = 3;
+                h.GapTimeout = TimeSpan.FromSeconds(3);
+            });
 
         await using var provider = BuildProvider(services);
         var handlers = Catalog(provider).Handlers;
@@ -81,14 +78,11 @@ public sealed class RegistrationTests
                 o.Defaults.HandlerTimeout = TimeSpan.FromSeconds(45);
                 o.Defaults.Retry.MaxAttempts = 7;
             })
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    h.MaxParallelObjects = 2;
-                    Subscribe(h, "locations");
-                }
-            );
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                h.MaxParallelObjects = 2;
+                Subscribe(h, "locations");
+            });
 
         await using var configuredProvider = BuildProvider(configured);
         await using var codedProvider = BuildProvider(coded);
@@ -166,14 +160,11 @@ public sealed class RegistrationTests
                     o.Handlers["locations"] = new() { Retry = new() { MaxAttempts = 6 } };
                 }
             )
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    Subscribe(h, "locations");
-                    h.Retry.MaxAttempts = 4;
-                }
-            );
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                Subscribe(h, "locations");
+                h.Retry.MaxAttempts = 4;
+            });
 
         await using var provider = BuildProvider(services);
         Assert.Equal(4, Assert.Single(Catalog(provider).Handlers).Processing.Retry.MaxAttempts);
@@ -192,9 +183,8 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>(configuration)
-            .AddHandler<TestHandler>(
-                "locations",
-                h => h.Subscribe("events", "EVENTS", "events.>", "locations")
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "locations")
             );
         await using var provider = BuildProvider(services);
         var subscription = Assert.Single(Assert.Single(Catalog(provider).Handlers).Subscriptions);
@@ -230,16 +220,12 @@ public sealed class RegistrationTests
             .AddHandler<TestHandler>("locations", h => Subscribe(h, "locations"));
         services
             .AddOrderedInbox<TestDb>()
-            .AddSubscription(
-                "locations",
-                "location-deletions",
-                s =>
-                {
-                    s.Stream = "DOMAIN_EVENTS";
-                    s.Subject = "events.locations.deleted";
-                    s.DurableName = "example-location-deletions";
-                }
-            );
+            .AddSubscription("locations", "location-deletions", s =>
+            {
+                s.Stream = "DOMAIN_EVENTS";
+                s.Subject = "events.locations.deleted";
+                s.DurableName = "example-location-deletions";
+            });
 
         await using var provider = BuildProvider(services);
         var handler = Assert.Single(Catalog(provider).Handlers);
@@ -253,16 +239,12 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>()
-            .AddSubscription(
-                "locations",
-                "events",
-                s =>
-                {
-                    s.Stream = "EVENTS";
-                    s.Subject = "events.>";
-                    s.DurableName = "example";
-                }
-            );
+            .AddSubscription("locations", "events", s =>
+            {
+                s.Stream = "EVENTS";
+                s.Subject = "events.>";
+                s.DurableName = "example";
+            });
         services.AddOrderedInbox<TestDb>().AddHandler<TestHandler>("locations");
 
         await using var provider = BuildProvider(services);
@@ -343,14 +325,11 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    Subscribe(h, "locations");
-                    h.Subscriptions["locations-events"].Subject = subject;
-                }
-            );
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                Subscribe(h, "locations");
+                h.Subscriptions["locations-events"].Subject = subject;
+            });
 
         await using var provider = BuildProvider(services);
         Assert.Contains(
@@ -370,14 +349,11 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    Subscribe(h, "locations");
-                    h.Subscriptions["locations-events"].Subject = subject;
-                }
-            );
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                Subscribe(h, "locations");
+                h.Subscriptions["locations-events"].Subject = subject;
+            });
 
         await using var provider = BuildProvider(services);
         Assert.Equal(
@@ -392,13 +368,11 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h => h.Subscribe("events", "EVENTS", "events.>", "shared")
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "shared")
             )
-            .AddHandler<TestHandler>(
-                "products",
-                h => h.Subscribe("events", "EVENTS", "events.>", "shared")
+            .AddHandler<TestHandler>("products", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "shared")
             );
 
         await using var provider = BuildProvider(services);
@@ -414,13 +388,11 @@ public sealed class RegistrationTests
         var services = CreateServices();
         services
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h => h.Subscribe("events", "EVENTS", "events.>", "locations")
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "locations")
             )
-            .AddHandler<TestHandler>(
-                "products",
-                h => h.Subscribe("events", "EVENTS", "events.>", "products")
+            .AddHandler<TestHandler>("products", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "products")
             );
 
         await using var provider = BuildProvider(services);
@@ -510,10 +482,8 @@ public sealed class RegistrationTests
         services.AddKeyedSingleton<INatsConnection>("main", static (_, _) => new NatsConnection());
         services
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                    h.Subscribe("events", "EVENTS", "events.>", "locations", connectionName: "main")
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "locations", connectionName: "main")
             );
         await using var provider = BuildProvider(services);
         Assert.Equal(
@@ -524,16 +494,8 @@ public sealed class RegistrationTests
         var invalid = CreateServices();
         invalid
             .AddOrderedInbox<TestDb>()
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                    h.Subscribe(
-                        "events",
-                        "EVENTS",
-                        "events.>",
-                        "locations",
-                        connectionName: "missing"
-                    )
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "locations", connectionName: "missing")
             );
         await using var invalidProvider = BuildProvider(invalid);
         Assert.Contains(
@@ -571,15 +533,12 @@ public sealed class RegistrationTests
         InboxHandlerOptions? retained = null;
         services
             .AddOrderedInbox<TestDb>(o => o.Defaults.ClassifyException = fallback)
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    Subscribe(h, "locations");
-                    retained = h;
-                    h.ClassifyException = permanent;
-                }
-            )
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                Subscribe(h, "locations");
+                retained = h;
+                h.ClassifyException = permanent;
+            })
             .AddHandler<TestHandler>("products", h => Subscribe(h, "products"));
         await using var provider = BuildProvider(services);
         var catalog = Catalog(provider);
@@ -610,14 +569,11 @@ public sealed class RegistrationTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
         services
             .AddOrderedInbox<TestDb>(configuration)
-            .AddHandler<TestHandler>(
-                "locations",
-                h =>
-                {
-                    retained = h;
-                    Subscribe(h, "locations");
-                }
-            );
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                retained = h;
+                Subscribe(h, "locations");
+            });
 
         await using var provider = BuildProvider(services);
         var catalog = Catalog(provider);

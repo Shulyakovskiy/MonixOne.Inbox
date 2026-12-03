@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LinqToDB;
 using LinqToDB.Data;
+using LinqToDB.DataProvider.PostgreSQL;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -13,7 +14,7 @@ using MonixOne.Inbox.Registration;
 namespace MonixOne.Inbox;
 
 /// <summary>
-/// Scoped API чтения истории.
+/// Scoped API чтения истории и удаления записей DLQ.
 /// Используйте отдельный DI scope вне бизнес-транзакции обработчика.
 /// Миграции выполняются при запуске host; API не создаёт таблицы неявно.
 /// </summary>
@@ -83,6 +84,70 @@ public sealed class InboxAdministration<TDbContext>
         int pageSize = 50,
         CancellationToken cancellationToken = default
     ) => ReadAsync(null, deadLetterId, afterJournalId, pageSize, cancellationToken);
+
+    /// <summary>
+    /// Удаляет выбранные DLQ-записи одной транзакцией. Сохраняет историю исходных событий и попыток.
+    /// </summary>
+    /// <param name="deadLetterIds">
+    /// Идентификаторы записей DLQ. Повторяющиеся и отсутствующие идентификаторы не влияют на результат.
+    /// </param>
+    /// <param name="cancellationToken">Отмена операции.</param>
+    /// <returns>Число DLQ-записей, удалённых успешной попыткой операции.</returns>
+    public async Task<int> DeleteDeadLettersAsync(
+        IReadOnlyCollection<Guid> deadLetterIds,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(deadLetterIds);
+        EnsureOwnTransaction();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (deadLetterIds.Count == 0)
+            return 0;
+
+        var ids = deadLetterIds.Distinct().ToArray();
+        return await _context
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(
+                async cancellation =>
+                {
+                    await using var transaction = await _context.Database.BeginTransactionAsync(
+                        IsolationLevel.ReadCommitted,
+                        cancellation
+                    );
+                    await using var data = Connection(transaction);
+                    var letters = data.GetTable<InboxDlqRow>().SchemaName(_schema);
+                    // Lock parents first so a concurrent FK insert cannot add a journal link during deletion.
+                    var lockedIds = await letters
+                        .Where(x => Enumerable.Contains(ids, x.Id))
+                        .OrderBy(x => x.Id)
+                        .AsPostgreSQL()
+                        .SubQueryTableHint(PostgreSQLHints.ForUpdate)
+                        .Select(x => x.Id)
+                        .ToArrayAsyncLinqToDB(cancellation);
+                    if (lockedIds.Length == 0)
+                        return 0;
+
+                    var journal = data.GetTable<InboxJournalRow>()
+                        .SchemaName(_schema)
+                        .Where(x =>
+                            x.DlqId != null && Enumerable.Contains(lockedIds, x.DlqId.Value)
+                        );
+                    await journal
+                        .Where(x => x.InboxId == null && x.AttemptId == null)
+                        .DeleteAsync(cancellation);
+                    await journal
+                        .Where(x => x.InboxId != null || x.AttemptId != null)
+                        .Set(x => x.DlqId, (Guid?)null)
+                        .UpdateAsync(cancellation);
+                    var deleted = await letters
+                        .Where(x => Enumerable.Contains(lockedIds, x.Id))
+                        .DeleteAsync(cancellation);
+                    await transaction.CommitAsync(cancellation);
+                    return deleted;
+                },
+                cancellationToken
+            );
+    }
 
     private Task<InboxHistoryPage?> ReadAsync(
         Guid? inboxId,

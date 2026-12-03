@@ -294,9 +294,8 @@ public sealed partial class MigrationTests(PostgreSqlFixture postgres) : IAsyncL
         builder.Logging.ClearProviders();
         builder.Services.Configure<HostOptions>(o => o.ServicesStartConcurrently = true);
         builder.Services.AddDbContext<TestDb>(o =>
-            o.UseNpgsql(
-                connectionString ?? postgres.ConnectionString,
-                provider => provider.EnableRetryOnFailure()
+            o.UseNpgsql(connectionString ?? postgres.ConnectionString, provider =>
+                provider.EnableRetryOnFailure()
             )
         );
         builder.Services.AddSingleton<INatsConnection>(_ => new NatsConnection(
@@ -314,9 +313,8 @@ public sealed partial class MigrationTests(PostgreSqlFixture postgres) : IAsyncL
                 o.Schema = _schema;
                 o.AutoMigrate = autoMigrate;
             })
-            .AddHandler<TestHandler>(
-                "locations",
-                h => h.Subscribe("events", "EVENTS", "events.>", "locations")
+            .AddHandler<TestHandler>("locations", h =>
+                h.Subscribe("events", "EVENTS", "events.>", "locations")
             );
         return builder.Build();
     }

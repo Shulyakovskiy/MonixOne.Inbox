@@ -130,8 +130,8 @@ public sealed class InboxHandlerOptions : InboxProcessingOptions
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subscriptionId);
-        var subscription =
-            Subscriptions.GetValueOrDefault(subscriptionId) ?? new InboxSubscriptionOptions();
+        var subscription = Subscriptions.GetValueOrDefault(subscriptionId)
+            ?? new InboxSubscriptionOptions();
         subscription.Stream = stream;
         subscription.Subject = subject;
         subscription.DurableName = durableName;
