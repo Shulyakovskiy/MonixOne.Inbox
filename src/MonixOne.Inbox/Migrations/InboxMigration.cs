@@ -13,10 +13,9 @@ internal sealed record InboxMigration(int Version, string Name, string Sql, stri
     private static InboxMigration Load(int version, string name)
     {
         var assembly = typeof(InboxMigration).Assembly;
-        using var stream =
-            assembly.GetManifestResourceStream(
-                $"MonixOne.Inbox.Migrations.{version:000}_{name}.sql"
-            )
+        using var stream = assembly.GetManifestResourceStream(
+            $"MonixOne.Inbox.Migrations.{version:000}_{name}.sql"
+        )
             ?? throw new InvalidOperationException(
                 $"Missing embedded OrderedInbox migration {version}/{name}."
             );

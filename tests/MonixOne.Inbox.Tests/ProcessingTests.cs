@@ -352,11 +352,8 @@ public sealed partial class ProcessingTests(PostgreSqlFixture infrastructure) : 
             1,
             await CountAsync("inbox_attempts", "outcome = 'timeout' AND code = 'handler_timeout'")
         );
-        Assert.DoesNotContain(
-            logs.Records,
-            x =>
-                x.Fields.GetValueOrDefault("DiagnosticCode") as string
-                == "exception_classifier.failed"
+        Assert.DoesNotContain(logs.Records, x =>
+            x.Fields.GetValueOrDefault("DiagnosticCode") as string == "exception_classifier.failed"
         );
         Assert.Equal(1, await CountAsync("consumer_state", "last_sequence IS NULL"));
     }
@@ -384,11 +381,8 @@ public sealed partial class ProcessingTests(PostgreSqlFixture infrastructure) : 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => processing);
         Assert.Equal(0, await BusinessCountAsync());
         Assert.Equal(0, await CountAsync("inbox_attempts"));
-        Assert.DoesNotContain(
-            logs.Records,
-            x =>
-                x.Fields.GetValueOrDefault("DiagnosticCode") as string
-                == "exception_classifier.failed"
+        Assert.DoesNotContain(logs.Records, x =>
+            x.Fields.GetValueOrDefault("DiagnosticCode") as string == "exception_classifier.failed"
         );
         Assert.Equal(1, await CountAsync("inbox", "status = 'pending' AND attempt_count = 0"));
         _probe.Handle = (_, _, _) => Task.FromResult(InboxResult.Applied);
@@ -419,11 +413,8 @@ public sealed partial class ProcessingTests(PostgreSqlFixture infrastructure) : 
         await Assert.ThrowsAnyAsync<NpgsqlException>(() => ProcessAsync(host));
         Assert.Equal(0, await BusinessCountAsync());
         Assert.Equal(0, await CountAsync("inbox_attempts"));
-        Assert.DoesNotContain(
-            logs.Records,
-            x =>
-                x.Fields.GetValueOrDefault("DiagnosticCode") as string
-                == "exception_classifier.failed"
+        Assert.DoesNotContain(logs.Records, x =>
+            x.Fields.GetValueOrDefault("DiagnosticCode") as string == "exception_classifier.failed"
         );
         Assert.Equal(1, await CountAsync("inbox", "attempt_count = 0 AND status = 'pending'"));
         _probe.Handle = (_, _, _) => Task.FromResult(InboxResult.Applied);
@@ -479,10 +470,8 @@ public sealed partial class ProcessingTests(PostgreSqlFixture infrastructure) : 
         var hosts = Enumerable
             .Range(0, 3)
             .Select(_ =>
-                HostFor(
-                    dispatch: true,
-                    secondHandler: true,
-                    configure: h => h.StartupReorderWindow = TimeSpan.FromHours(1)
+                HostFor(dispatch: true, secondHandler: true, configure: h =>
+                    h.StartupReorderWindow = TimeSpan.FromHours(1)
                 )
             )
             .ToArray();

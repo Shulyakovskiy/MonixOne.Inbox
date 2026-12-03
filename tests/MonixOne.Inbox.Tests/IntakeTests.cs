@@ -478,21 +478,18 @@ public sealed class IntakeTests(PostgreSqlFixture infrastructure) : IAsyncLifeti
             o.AutoMigrate = false;
         });
         foreach (var id in secondHandler ? new[] { "locations", "products" } : ["locations"])
-            inbox.AddHandler<NeverCalledHandler>(
-                id,
-                h =>
-                {
-                    h.Subscribe(
-                        "events",
-                        _stream,
-                        twoSubscriptions ? $"{_subject}.a" : $"{_subject}.>",
-                        id
-                    );
-                    if (twoSubscriptions)
-                        h.Subscribe("other", _stream, $"{_subject}.b", $"{id}-other");
-                    configure?.Invoke(id, h);
-                }
-            );
+            inbox.AddHandler<NeverCalledHandler>(id, h =>
+            {
+                h.Subscribe(
+                    "events",
+                    _stream,
+                    twoSubscriptions ? $"{_subject}.a" : $"{_subject}.>",
+                    id
+                );
+                if (twoSubscriptions)
+                    h.Subscribe("other", _stream, $"{_subject}.b", $"{id}-other");
+                configure?.Invoke(id, h);
+            });
         // These tests isolate persistence/ACK. Dispatcher behavior has its own integration coverage.
         builder.Services.Remove(
             builder.Services.Single(d => d.ImplementationType == typeof(InboxDispatcher<TestDb>))

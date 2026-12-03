@@ -57,9 +57,8 @@ public sealed partial class ProcessingTests
         );
         Assert.Equal(1, json.GetProperty("consumerState").GetProperty("lastSequence").GetInt64());
         Assert.Equal(id, json.GetProperty("deadLetter").GetProperty("id").GetGuid());
-        var entry = Assert.Single(
-            json.GetProperty("entries").EnumerateArray(),
-            x => x.GetProperty("attempt").ValueKind == JsonValueKind.Object
+        var entry = Assert.Single(json.GetProperty("entries").EnumerateArray(), x =>
+            x.GetProperty("attempt").ValueKind == JsonValueKind.Object
         );
         Assert.Equal(
             new[] { "journalId", "journal", "attempt", "deadLetter" },
@@ -240,9 +239,8 @@ public sealed partial class ProcessingTests
                 "object-1",
                 page.ConsumerState!.Value.GetProperty("objectKey").GetString()
             );
-            Assert.All(
-                page.Entries,
-                entry => Assert.Equal(id, entry.Journal.GetProperty("inboxId").GetGuid())
+            Assert.All(page.Entries, entry =>
+                Assert.Equal(id, entry.Journal.GetProperty("inboxId").GetGuid())
             );
             journals.AddRange(page.Entries.Select(x => x.JournalId));
             cursor = page.NextJournalId;

@@ -259,8 +259,7 @@ internal sealed class InboxIntake<TDbContext>(
         DateTimeOffset streamCreated
     )
     {
-        var metadata =
-            message.Metadata
+        var metadata = message.Metadata
             ?? throw new InvalidOperationException("JetStream delivery metadata is required.");
         var headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         if (message.Headers is { } sourceHeaders)

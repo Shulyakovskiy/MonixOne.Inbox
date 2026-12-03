@@ -468,9 +468,8 @@ public sealed partial class ProcessingTests
     public async Task Background_cleanup_failure_does_not_stop_intake_or_business_processing()
     {
         var logs = new LogCapture();
-        var host = HostFor(
-            logs: logs,
-            configureGlobal: o => o.HistoryCleanup.Interval = TimeSpan.FromMilliseconds(20)
+        var host = HostFor(logs: logs, configureGlobal: o =>
+            o.HistoryCleanup.Interval = TimeSpan.FromMilliseconds(20)
         );
         await SeedAsync(host, 157);
         Assert.True(await ProcessAsync(host));

@@ -28,27 +28,22 @@ public sealed partial class ProcessingTests
         _probe.Handle = (_, _, _) => Task.FromResult(InboxResult.Ignore("Unsupported type"));
         Assert.True(await ProcessAsync(host));
         foreach (var decision in new[] { "duplicate", "retry", "applied", "ignored" })
-            Assert.Single(
-                capture.Records,
-                m =>
-                    m.Name == "monixone.inbox.decisions"
-                    && m.Tags["decision"] is string d
-                    && d == decision
+            Assert.Single(capture.Records, m =>
+                m.Name == "monixone.inbox.decisions"
+                && m.Tags["decision"] is string d
+                && d == decision
             );
         Assert.Equal(3, capture.Records.Count(m => m.Name == "monixone.inbox.processing.duration"));
         Assert.Equal(3, capture.Records.Count(m => m.Name == "monixone.inbox.processing.delay"));
-        Assert.All(
-            capture.Records,
-            m =>
-            {
-                Assert.True(m.Value >= 0);
-                Assert.Equal("locations", m.Tags["handler_id"]);
-                Assert.Equal("events", m.Tags["subscription_id"]);
-                Assert.DoesNotContain("object_key", m.Tags.Keys);
-                Assert.DoesNotContain("event_id", m.Tags.Keys);
-                Assert.DoesNotContain("code", m.Tags.Keys);
-            }
-        );
+        Assert.All(capture.Records, m =>
+        {
+            Assert.True(m.Value >= 0);
+            Assert.Equal("locations", m.Tags["handler_id"]);
+            Assert.Equal("events", m.Tags["subscription_id"]);
+            Assert.DoesNotContain("object_key", m.Tags.Keys);
+            Assert.DoesNotContain("event_id", m.Tags.Keys);
+            Assert.DoesNotContain("code", m.Tags.Keys);
+        });
     }
 
     [Fact]
@@ -70,9 +65,8 @@ public sealed partial class ProcessingTests
         );
         await Assert.ThrowsAsync<PostgresException>(() => ProcessAsync(host));
         Assert.DoesNotContain(capture.Records, m => m.Name == "monixone.inbox.processing.duration");
-        Assert.DoesNotContain(
-            capture.Records,
-            m => m.Tags.GetValueOrDefault("decision") is "applied"
+        Assert.DoesNotContain(capture.Records, m =>
+            m.Tags.GetValueOrDefault("decision") is "applied"
         );
         Assert.Equal(0, await BusinessCountAsync());
         await SqlAsync($"DROP TRIGGER fail_metrics_test ON \"{_schema}\".inbox_journal");
