@@ -5,7 +5,7 @@ Ordered inbox для .NET 10, EF Core, PostgreSQL и NATS JetStream.
 и durable pull consumers. Отдельные `DbSet` для inbox не нужны.
 
 > [!NOTE]
-> **Версия пакета:** `1.1.3`.
+> **Версия пакета:** `1.2.0`.
 > **NuGet:** [MonixOne.Inbox](https://www.nuget.org/packages/MonixOne.Inbox).
 > **Лицензия:** [MIT](https://github.com/Shulyakovskiy/MonixOne.Inbox/blob/main/LICENSE).
 
@@ -1085,6 +1085,24 @@ JSON страницы и вложенных снимков использует 
 
 Терминальное событие уже закрыто.
 Исправление доменного состояния выполняется новым корректирующим событием.
+
+### 🗑️ Удаление записей DLQ
+
+`InboxAdministration<TDbContext>.DeleteDeadLettersAsync` принимает массив UUID из `inbox_dlq.id`.
+Список удаляется одной транзакцией. Метод возвращает количество удалённых DLQ-записей
+в успешной попытке. Дубликаты и отсутствующие ID пропускаются, пустой массив даёт `0`.
+
+```csharp
+var deletedCount = await administration.DeleteDeadLettersAsync(
+    [firstDlqId, secondDlqId],
+    cancellationToken
+);
+```
+
+Операция удаляет записи журнала, связанные только с удаляемой DLQ. В истории исходного
+события и его попыток очищается ссылка `dlqId`. Состояние обработки и курсор сохраняются.
+При повторной доставке удалённого invalid/conflict-сообщения возможна новая запись DLQ.
+Вызывайте метод в отдельном DI scope вне транзакции обработчика.
 
 ## 🧹 Очистка истории
 

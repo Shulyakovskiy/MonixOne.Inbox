@@ -133,6 +133,89 @@ public sealed partial class ProcessingTests
     }
 
     [Fact]
+    public async Task Delete_dead_letters_removes_selected_batch_and_preserves_original_history()
+    {
+        var host = HostFor();
+        _probe.Handle = (_, _, _) => Task.FromResult(InboxResult.Reject("Invalid business state"));
+        await SeedAsync(host, 1);
+        Assert.True(await ProcessAsync(host));
+        var terminal = await ScalarAsync<Guid>($"SELECT id FROM \"{_schema}\".inbox_dlq");
+        var inboxId = await ScalarAsync<Guid>($"SELECT id FROM \"{_schema}\".inbox");
+        var invalid = (await SaveRawAsync(host, [0xff], "invalid-1")).DlqId!.Value;
+        await SaveRawAsync(host, [0xff], "invalid-1");
+        var other = (await SaveRawAsync(host, [0xfe], "invalid-2")).DlqId!.Value;
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        Guid[] ids = [invalid, terminal, invalid, Guid.NewGuid()];
+
+        Assert.Equal(0, await api.DeleteDeadLettersAsync([], Token));
+        Assert.Equal(2, await api.DeleteDeadLettersAsync(ids, Token));
+        Assert.Equal(0, await api.DeleteDeadLettersAsync(ids, Token));
+        Assert.Null(await api.ReadDeadLetterAsync(terminal, cancellationToken: Token));
+        Assert.Null(await api.ReadDeadLetterAsync(invalid, cancellationToken: Token));
+        Assert.NotNull(await api.ReadDeadLetterAsync(other, cancellationToken: Token));
+        Assert.Equal(1, await CountAsync("inbox_journal", "decision = 'invalid_message'"));
+
+        var history = (await api.ReadHistoryAsync(inboxId, cancellationToken: Token))!;
+        Assert.Equal("dead", history.Inbox!.Value.GetProperty("status").GetString());
+        Assert.Equal(1, history.ConsumerState!.Value.GetProperty("lastSequence").GetInt64());
+        var closed = Assert.Single(history.Entries, x => x.Attempt is not null);
+        Assert.Equal("dead", closed.Journal.GetProperty("decision").GetString());
+        Assert.Equal(JsonValueKind.String, closed.Journal.GetProperty("decisionId").ValueKind);
+        Assert.Equal("rejected", closed.Attempt!.Value.GetProperty("outcome").GetString());
+        Assert.Null(closed.DeadLetter);
+        Assert.Equal(JsonValueKind.Null, closed.Journal.GetProperty("dlqId").ValueKind);
+    }
+
+    [Fact]
+    public async Task Delete_dead_letters_serializes_overlapping_batches()
+    {
+        var host = HostFor();
+        var first = (await SaveRawAsync(host, [0xff])).DlqId!.Value;
+        var second = (await SaveRawAsync(host, [0xfe])).DlqId!.Value;
+        var third = (await SaveRawAsync(host, [0xfd])).DlqId!.Value;
+
+        await using var scope = host.Services.CreateAsyncScope();
+        await using var replica = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        var other = replica.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        var counts = await Task.WhenAll(
+            api.DeleteDeadLettersAsync([first, second], Token),
+            other.DeleteDeadLettersAsync([third, second, first], Token)
+        );
+
+        Assert.Equal(3, counts.Sum());
+        Assert.Equal(0, await CountAsync("inbox_dlq"));
+        Assert.Equal(0, await CountAsync("inbox_journal"));
+    }
+
+    [Fact]
+    public async Task Delete_dead_letters_restores_journal_when_deletion_fails()
+    {
+        var host = HostFor();
+        var id = (await SaveRawAsync(host, [0xff])).DlqId!.Value;
+        await SqlAsync(
+            $"""
+            CREATE TABLE "{_schema}".dlq_reference (
+                dlq_id uuid NOT NULL REFERENCES "{_schema}".inbox_dlq (id)
+            );
+            INSERT INTO "{_schema}".dlq_reference VALUES ('{id}');
+            """
+        );
+        await using var scope = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() =>
+            api.DeleteDeadLettersAsync([id], Token)
+        );
+
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, exception.SqlState);
+        var history = (await api.ReadDeadLetterAsync(id, cancellationToken: Token))!;
+        Assert.Single(history.Entries);
+    }
+
+    [Fact]
     public async Task History_pagination_returns_each_journal_once_and_excludes_other_events()
     {
         var host = HostFor();
@@ -199,6 +282,9 @@ public sealed partial class ProcessingTests
         var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             api.ReadHistoryAsync(Guid.NewGuid(), cancellationToken: Token)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            api.DeleteDeadLettersAsync([Guid.NewGuid()], Token)
         );
     }
 
