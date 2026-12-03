@@ -14,7 +14,7 @@ using MonixOne.Inbox.Registration;
 namespace MonixOne.Inbox;
 
 /// <summary>
-/// Scoped API чтения истории и удаления записей DLQ.
+/// Scoped API чтения истории, чтения и удаления записей DLQ.
 /// Используйте отдельный DI scope вне бизнес-транзакции обработчика.
 /// Миграции выполняются при запуске host; API не создаёт таблицы неявно.
 /// </summary>
@@ -84,6 +84,85 @@ public sealed class InboxAdministration<TDbContext>
         int pageSize = 50,
         CancellationToken cancellationToken = default
     ) => ReadAsync(null, deadLetterId, afterJournalId, pageSize, cancellationToken);
+
+    /// <summary>
+    /// Читает страницу списка DLQ по убыванию времени создания и id.
+    /// Полные данные записи доступны через ReadDeadLetterAsync.
+    /// </summary>
+    /// <param name="dateFrom">Включительная нижняя граница времени создания DLQ.</param>
+    /// <param name="dateTo">Исключительная верхняя граница времени создания DLQ.</param>
+    /// <param name="page">Номер страницы, начиная с 1.</param>
+    /// <param name="pageSize">Размер страницы от 1 до 200. По умолчанию 50.</param>
+    /// <param name="cancellationToken">Отмена чтения и ожидания подключения к БД.</param>
+    public Task<InboxDeadLetterPage> ReadDeadLettersAsync(
+        DateTimeOffset? dateFrom = null,
+        DateTimeOffset? dateTo = null,
+        int page = 1,
+        int pageSize = 50,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
+        ValidatePageSize(pageSize);
+        if (dateFrom > dateTo)
+            throw new ArgumentOutOfRangeException(
+                nameof(dateTo),
+                "Date to must be on or after date from."
+            );
+        var offset = ((long)page - 1) * pageSize;
+        if (offset > int.MaxValue)
+            throw new ArgumentOutOfRangeException(
+                nameof(page),
+                "Page offset exceeds the supported range."
+            );
+
+        EnsureOwnTransaction();
+        return _context
+            .Database.CreateExecutionStrategy()
+            .ExecuteAsync(
+                async cancellation =>
+                {
+                    await using var data = Connection();
+                    IQueryable<InboxDlqRow> query = data.GetTable<InboxDlqRow>()
+                        .SchemaName(_schema);
+                    if (dateFrom is { } from)
+                    {
+                        var fromUtc = from.ToUniversalTime();
+                        query = query.Where(x => x.CreatedAt >= fromUtc);
+                    }
+                    if (dateTo is { } to)
+                    {
+                        var toUtc = to.ToUniversalTime();
+                        query = query.Where(x => x.CreatedAt < toUtc);
+                    }
+
+                    var entries = await query
+                        .OrderByDescending(x => x.CreatedAt)
+                        .ThenByDescending(x => x.Id)
+                        .Skip((int)offset)
+                        .Take(pageSize + 1)
+                        .Select(x => new InboxDeadLetterEntry(
+                            x.Id,
+                            x.CreatedAt,
+                            x.Category,
+                            x.Code,
+                            x.Reason,
+                            x.HandlerId,
+                            x.SubscriptionId,
+                            x.EventId,
+                            x.EventType,
+                            x.InboxId,
+                            x.RelatedInboxId
+                        ))
+                        .ToListAsyncLinqToDB(cancellation);
+                    var hasMore = entries.Count > pageSize;
+                    if (hasMore)
+                        entries.RemoveAt(pageSize);
+                    return new InboxDeadLetterPage(entries, hasMore);
+                },
+                cancellationToken
+            );
+    }
 
     /// <summary>
     /// Удаляет выбранные DLQ-записи одной транзакцией. Сохраняет историю исходных событий и попыток.
@@ -158,11 +237,7 @@ public sealed class InboxAdministration<TDbContext>
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(afterJournalId);
-        if (pageSize is < 1 or > 200)
-            throw new ArgumentOutOfRangeException(
-                nameof(pageSize),
-                "Page size must be between 1 and 200."
-            );
+        ValidatePageSize(pageSize);
         EnsureOwnTransaction();
         return _context
             .Database.CreateExecutionStrategy()
@@ -276,12 +351,23 @@ public sealed class InboxAdministration<TDbContext>
             );
     }
 
-    private DataConnection Connection(IDbContextTransaction transaction)
+    private DataConnection Connection(IDbContextTransaction? transaction = null)
     {
-        var data = _context.CreateLinqToDBConnection(transaction);
+        var data = transaction is null
+            ? _context.CreateLinqToDBConnection()
+            : _context.CreateLinqToDBConnection(transaction);
         if (_context.Database.GetCommandTimeout() is { } timeout)
             data.CommandTimeout = timeout;
         return data;
+    }
+
+    private static void ValidatePageSize(int pageSize)
+    {
+        if (pageSize is < 1 or > 200)
+            throw new ArgumentOutOfRangeException(
+                nameof(pageSize),
+                "Page size must be between 1 and 200."
+            );
     }
 
     private void EnsureOwnTransaction()

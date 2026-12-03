@@ -132,6 +132,111 @@ public sealed partial class ProcessingTests
     }
 
     [Fact]
+    public async Task Dead_letter_list_filters_by_creation_time_and_pages_ties_by_id()
+    {
+        var host = HostFor();
+        _probe.Handle = (_, _, _) => Task.FromResult(InboxResult.Reject("Invalid business state"));
+        await SeedAsync(host, 1);
+        Assert.True(await ProcessAsync(host));
+        var terminal = await ScalarAsync<Guid>($"SELECT id FROM \"{_schema}\".inbox_dlq");
+        var before = (await SaveRawAsync(host, [0xff])).DlqId!.Value;
+        var firstAtStart = (await SaveRawAsync(host, [0xfe])).DlqId!.Value;
+        var secondAtStart = (await SaveRawAsync(host, [0xfd])).DlqId!.Value;
+        var atEnd = (await SaveRawAsync(host, [0xfc])).DlqId!.Value;
+        await SqlAsync(
+            $"""
+            UPDATE "{_schema}".inbox_dlq AS d
+            SET created_at = times.created_at
+            FROM (VALUES
+                ('{before}'::uuid, '2026-11-30 23:59:59+00'::timestamptz),
+                ('{firstAtStart}'::uuid, '2026-12-01 00:00:00+00'::timestamptz),
+                ('{secondAtStart}'::uuid, '2026-12-01 00:00:00+00'::timestamptz),
+                ('{terminal}'::uuid, '2026-12-01 12:00:00+00'::timestamptz),
+                ('{atEnd}'::uuid, '2026-12-02 00:00:00+00'::timestamptz)
+            ) AS times(id, created_at)
+            WHERE d.id = times.id;
+            """
+        );
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        var from = new DateTimeOffset(2026, 12, 1, 3, 0, 0, TimeSpan.FromHours(3));
+        var to = from.AddDays(1);
+        var tied = new[] { firstAtStart, secondAtStart }.OrderDescending().ToArray();
+
+        var first = await api.ReadDeadLettersAsync(from, to, pageSize: 2, cancellationToken: Token);
+        var second = await api.ReadDeadLettersAsync(from, to, 2, 2, Token);
+        var pastEnd = await api.ReadDeadLettersAsync(from, to, 3, 2, Token);
+
+        Assert.Equal(new[] { terminal, tied[0] }, first.Entries.Select(x => x.Id));
+        Assert.True(first.HasMore);
+        Assert.Equal("terminal", first.Entries[0].Category);
+        Assert.Equal("Invalid business state", first.Entries[0].Reason);
+        Assert.NotNull(first.Entries[0].InboxId);
+        var invalid = Assert.Single(second.Entries);
+        Assert.Equal(tied[1], invalid.Id);
+        Assert.Equal("invalid_message", invalid.Category);
+        Assert.Null(invalid.InboxId);
+        Assert.Equal(from.UtcDateTime, invalid.CreatedAt.UtcDateTime);
+        Assert.False(second.HasMore);
+        Assert.Empty(pastEnd.Entries);
+        Assert.False(pastEnd.HasMore);
+
+        var lowerOnly = await api.ReadDeadLettersAsync(dateFrom: from, cancellationToken: Token);
+        Assert.Equal(
+            new[] { atEnd, terminal, tied[0], tied[1] },
+            lowerOnly.Entries.Select(x => x.Id)
+        );
+        var upperOnly = await api.ReadDeadLettersAsync(dateTo: from, cancellationToken: Token);
+        Assert.Equal(before, Assert.Single(upperOnly.Entries).Id);
+        var exactPage = await api.ReadDeadLettersAsync(
+            from,
+            from.AddHours(1),
+            pageSize: 2,
+            cancellationToken: Token
+        );
+        Assert.Equal(tied, exactPage.Entries.Select(x => x.Id));
+        Assert.False(exactPage.HasMore);
+        var all = await api.ReadDeadLettersAsync(cancellationToken: Token);
+        Assert.Equal(5, all.Entries.Count);
+        Assert.False(all.HasMore);
+    }
+
+    [Theory]
+    [InlineData(0, 50, "page")]
+    [InlineData(int.MaxValue, 50, "page")]
+    [InlineData(1, 0, "pageSize")]
+    [InlineData(1, 201, "pageSize")]
+    public async Task Dead_letter_list_rejects_invalid_pagination(
+        int page,
+        int pageSize,
+        string parameter
+    )
+    {
+        var host = HostFor();
+        await using var scope = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(parameter, () =>
+            api.ReadDeadLettersAsync(page: page, pageSize: pageSize, cancellationToken: Token)
+        );
+    }
+
+    [Fact]
+    public async Task Dead_letter_list_rejects_reversed_dates_and_observes_cancellation()
+    {
+        var host = HostFor();
+        await using var scope = host.Services.CreateAsyncScope();
+        var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
+        var from = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>("dateTo", () =>
+            api.ReadDeadLettersAsync(from, from.AddDays(-1), cancellationToken: Token)
+        );
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            api.ReadDeadLettersAsync(cancellationToken: new CancellationToken(canceled: true))
+        );
+    }
+
+    [Fact]
     public async Task Delete_dead_letters_removes_selected_batch_and_preserves_original_history()
     {
         var host = HostFor();
@@ -280,6 +385,9 @@ public sealed partial class ProcessingTests
         var api = scope.ServiceProvider.GetRequiredService<InboxAdministration<TestDb>>();
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             api.ReadHistoryAsync(Guid.NewGuid(), cancellationToken: Token)
+        );
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            api.ReadDeadLettersAsync(cancellationToken: Token)
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             api.DeleteDeadLettersAsync([Guid.NewGuid()], Token)
