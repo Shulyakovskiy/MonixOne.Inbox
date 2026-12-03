@@ -5,7 +5,7 @@ Ordered inbox для .NET 10, EF Core, PostgreSQL и NATS JetStream.
 и durable pull consumers. Отдельные `DbSet` для inbox не нужны.
 
 > [!NOTE]
-> **Версия пакета:** `1.2.0`.
+> **Версия пакета:** `1.3.0`.
 > **NuGet:** [MonixOne.Inbox](https://www.nuget.org/packages/MonixOne.Inbox).
 > **Лицензия:** [MIT](https://github.com/Shulyakovskiy/MonixOne.Inbox/blob/main/LICENSE).
 
@@ -38,6 +38,7 @@ Ordered inbox для .NET 10, EF Core, PostgreSQL и NATS JetStream.
 - [🧩 Обработчик и транзакция](#-обработчик-и-транзакция)
 - [🔁 Дедупликация и ACK](#-дедупликация-и-ack)
 - [🔎 История и диагностика](#-история-и-диагностика)
+  - [📋 Чтение списка DLQ](#-чтение-списка-dlq)
 - [🧹 Очистка истории](#-очистка-истории)
 - [📊 Метрики](#-метрики)
 - [🧪 Проверка и пример приложения](#-проверка-и-пример-приложения)
@@ -1085,6 +1086,33 @@ JSON страницы и вложенных снимков использует 
 
 Терминальное событие уже закрыто.
 Исправление доменного состояния выполняется новым корректирующим событием.
+
+### 📋 Чтение списка DLQ
+
+`InboxAdministration<TDbContext>.ReadDeadLettersAsync` возвращает страницу записей
+DLQ. Вызывайте метод в отдельном DI scope вне транзакции обработчика.
+Записи отсортированы от новых к старым по `created_at`, при равном времени — по
+убыванию `id`. Обе границы необязательны и принимают `DateTimeOffset`.
+Фильтр включает `dateFrom` и исключает `dateTo`. Для целого дня передавайте
+начало выбранного дня и начало следующего в нужном часовом поясе.
+
+```csharp
+var from = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.FromHours(3));
+var to = from.AddDays(1);
+var result = await administration.ReadDeadLettersAsync(
+    dateFrom: from,
+    dateTo: to,
+    page: 1,
+    pageSize: 50,
+    cancellationToken: cancellationToken
+);
+```
+
+Нумерация страниц начинается с 1. Размер страницы от 1 до 200, по умолчанию 50.
+Если `result.HasMore` равен `true`, увеличьте номер `page` на 1 при следующем запросе.
+При добавлении или удалении записей между запросами состав страниц может сдвинуться.
+Элементы `Entries` содержат метаданные и причину ошибки. Полный payload и историю
+можно получить через `ReadDeadLetterAsync` по `Id`.
 
 ### 🗑️ Удаление записей DLQ
 
