@@ -70,6 +70,23 @@ public sealed partial class ProcessingTests(PostgreSqlFixture infrastructure) : 
     }
 
     [Fact]
+    public async Task Only_a_new_committed_delivery_signals_the_local_dispatcher()
+    {
+        var host = HostFor();
+        var handler = Assert.Single(
+            host.Services.GetRequiredService<InboxCatalog<TestDb>>().Handlers
+        );
+        var signal = handler.WaitForWorkAsync(TimeSpan.FromSeconds(10), Token);
+        await SeedAsync(host, 1);
+        Assert.True(await signal);
+        Assert.Equal(1, await CountAsync("inbox", "status = 'pending'"));
+
+        await SeedAsync(host, 1);
+        Assert.False(await handler.WaitForWorkAsync(TimeSpan.Zero, Token));
+        Assert.Equal(1, await CountAsync("inbox"));
+    }
+
+    [Fact]
     public async Task Applied_commits_tracked_changes_sql_intermediate_save_outbox_and_cursor_in_one_transaction()
     {
         var host = HostFor();

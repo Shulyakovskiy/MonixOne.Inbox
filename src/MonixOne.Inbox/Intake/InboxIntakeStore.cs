@@ -95,6 +95,8 @@ internal sealed class InboxIntakeStore<TDbContext>(
                 },
                 token
             );
+        if (decision.Kind == "received")
+            handler.NotifyReceived();
         metrics.Decision(catalog.Settings.Schema, handler.Id, subscription.Id, decision.Kind);
         return decision;
     }

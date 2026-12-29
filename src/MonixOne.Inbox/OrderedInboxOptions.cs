@@ -55,10 +55,16 @@ public class InboxProcessingOptions
     public TimeSpan? HandlerTimeout { get; set; }
 
     /// <summary>
-    /// Пауза dispatcher при отсутствии доступной работы. Default: 250 ms.
+    /// Начальная пауза dispatcher при отсутствии доступной работы. Default: 250 ms.
     /// Задержка бизнес-retry задаётся отдельно; NATS intake не использует этот интервал.
     /// </summary>
     public TimeSpan? PollInterval { get; set; }
+
+    /// <summary>
+    /// Верхняя граница паузы при простое. По умолчанию большее из 5 секунд и PollInterval.
+    /// Для фиксированной паузы задайте значение, равное PollInterval.
+    /// </summary>
+    public TimeSpan? MaxPollInterval { get; set; }
 
     /// <summary>Окно перестановки первого номера нового ключа. Default: 1 секунда; допускается 0.</summary>
     public TimeSpan? StartupReorderWindow { get; set; }

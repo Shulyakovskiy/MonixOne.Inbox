@@ -37,6 +37,7 @@ internal sealed record InboxProcessingSettings(
     int MaxParallelObjects,
     TimeSpan HandlerTimeout,
     TimeSpan PollInterval,
+    TimeSpan? MaxPollInterval,
     TimeSpan StartupReorderWindow,
     TimeSpan GapTimeout,
     int IntakeConcurrency,
@@ -49,6 +50,7 @@ internal sealed record InboxProcessingSettings(
             4,
             TimeSpan.FromSeconds(30),
             TimeSpan.FromMilliseconds(250),
+            null,
             TimeSpan.FromSeconds(1),
             TimeSpan.FromSeconds(5),
             4,
@@ -64,6 +66,7 @@ internal sealed record InboxProcessingSettings(
                 MaxParallelObjects = o.MaxParallelObjects ?? MaxParallelObjects,
                 HandlerTimeout = o.HandlerTimeout ?? HandlerTimeout,
                 PollInterval = o.PollInterval ?? PollInterval,
+                MaxPollInterval = o.MaxPollInterval ?? MaxPollInterval,
                 StartupReorderWindow = o.StartupReorderWindow ?? StartupReorderWindow,
                 GapTimeout = o.GapTimeout ?? GapTimeout,
                 IntakeConcurrency = o.IntakeConcurrency ?? IntakeConcurrency,
@@ -156,4 +159,30 @@ internal sealed record InboxHandlerRegistration<TDbContext>(
     InboxProcessingSettings Processing,
     ImmutableArray<InboxSubscriptionSettings> Subscriptions
 )
-    where TDbContext : DbContext;
+    where TDbContext : DbContext
+{
+    // One bounded wake-up per slot. The database remains the source of truth.
+    private readonly SemaphoreSlim _work = new(0);
+
+    internal TimeSpan PollLimit { get; } =
+        Processing.MaxPollInterval
+        ?? (
+            Processing.PollInterval > TimeSpan.FromSeconds(5)
+                ? Processing.PollInterval
+                : TimeSpan.FromSeconds(5)
+        );
+
+    internal void NotifyReceived()
+    {
+        if (PollLimit == Processing.PollInterval)
+            return;
+        lock (_work)
+        {
+            if (_work.CurrentCount < Processing.MaxParallelObjects)
+                _work.Release();
+        }
+    }
+
+    internal Task<bool> WaitForWorkAsync(TimeSpan delay, CancellationToken token) =>
+        _work.WaitAsync(delay, token);
+}

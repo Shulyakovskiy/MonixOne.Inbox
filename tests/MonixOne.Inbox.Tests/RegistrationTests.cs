@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using MonixOne.Inbox.Processing;
 using MonixOne.Inbox.Registration;
 using NATS.Client.Core;
 
@@ -11,6 +12,62 @@ namespace MonixOne.Inbox.Tests;
 
 public sealed class RegistrationTests
 {
+    [Fact]
+    public void Empty_polls_back_off_with_jitter_without_crossing_either_bound()
+    {
+        var interval = TimeSpan.FromMilliseconds(250);
+        var limit = TimeSpan.FromSeconds(5);
+        var delay = interval;
+        for (var i = 0; i < 30; i++)
+        {
+            var next = InboxDispatcher<TestDb>.NextIdleDelay(delay, interval, limit);
+            Assert.InRange(next, interval, limit);
+            if (delay < limit / 2)
+                Assert.InRange(next, delay * 1.8, delay * 2);
+            if (i >= 5)
+                Assert.InRange(next, limit * 0.9, limit);
+            delay = next;
+        }
+        var close = interval + TimeSpan.FromTicks(1);
+        Assert.InRange(
+            InboxDispatcher<TestDb>.NextIdleDelay(interval, interval, close),
+            interval,
+            close
+        );
+    }
+
+    [Fact]
+    public async Task Intake_wakes_only_its_handler_and_coalesces_bursts()
+    {
+        var services = CreateServices();
+        services
+            .AddOrderedInbox<TestDb>(o => o.Defaults.MaxPollInterval = TimeSpan.FromSeconds(2))
+            .AddHandler<TestHandler>("locations", h =>
+            {
+                Subscribe(h, "locations");
+                h.MaxParallelObjects = 1;
+            })
+            .AddHandler<TestHandler>("products", h =>
+            {
+                Subscribe(h, "products");
+                h.MaxPollInterval = h.PollInterval = TimeSpan.FromSeconds(1);
+            });
+
+        await using var provider = BuildProvider(services);
+        var handlers = Catalog(provider).Handlers;
+        var token = TestContext.Current.CancellationToken;
+        Assert.Equal(TimeSpan.FromSeconds(2), handlers[0].PollLimit);
+        var waiting = handlers[0].WaitForWorkAsync(handlers[0].PollLimit, token);
+        handlers[0].NotifyReceived();
+        Assert.True(await waiting);
+        for (var i = 0; i < 10; i++)
+            handlers[0].NotifyReceived();
+        Assert.True(await handlers[0].WaitForWorkAsync(TimeSpan.Zero, token));
+        Assert.False(await handlers[0].WaitForWorkAsync(TimeSpan.Zero, token));
+        handlers[1].NotifyReceived();
+        Assert.False(await handlers[1].WaitForWorkAsync(TimeSpan.Zero, token));
+    }
+
     [Fact]
     public async Task Two_handlers_have_independent_settings_and_subscriptions()
     {
@@ -590,6 +647,8 @@ public sealed class RegistrationTests
     [InlineData("Schema", "public;drop schema public")]
     [InlineData("Schema", "pg_internal")]
     [InlineData("Defaults:MaxParallelObjects", "0")]
+    [InlineData("Defaults:MaxPollInterval", "00:00:00.100")]
+    [InlineData("Defaults:MaxPollInterval", "30.00:00:00")]
     [InlineData("Defaults:HandlerTimeout", "00:00:00")]
     [InlineData("Defaults:GapTimeout", "-00:00:01")]
     [InlineData("Defaults:PollInterval", "00:00:00.000001")]
