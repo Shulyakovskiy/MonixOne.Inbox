@@ -54,8 +54,7 @@ public sealed partial class ProcessingTests
             .ToSqlQuery();
         var headPlan = await ExplainAsync(headSql);
         var cleanupPlan = await ExplainAsync(cleanupSql);
-        Assert.Contains("inbox_active_head_idx", headPlan);
-        Assert.Contains("consumer_state_pk", headPlan);
+        Assert.Contains("consumer_state_ready_head_idx", headPlan);
         Assert.DoesNotContain("Seq Scan on consumer_state", headPlan);
         Assert.Contains("inbox_completed_idx", cleanupPlan);
         await SqlAsync(
@@ -78,6 +77,22 @@ public sealed partial class ProcessingTests
         var linkedPlan = await ExplainAsync(cleanupSql);
         // With 90% of history protected by fresh DLQ, PostgreSQL may prefer hash anti joins and a sequential scan.
         Assert.Contains("rows=500", linkedPlan);
+        await SqlAsync(
+            $$"""
+            INSERT INTO "{{_schema}}".inbox
+                (id, handler_id, subscription_id, event_id, producer, sequence_scope, object_key, sequence,
+                 event_type, occurred_at, envelope, raw_payload, source, run_id)
+            SELECT gen_random_uuid(), 'locations', 'events', 'ready-' || n, 'service', 'objects',
+                'idle-' || n, 158, 'object.created', now(), '{}', decode('', 'hex'), '{}', gen_random_uuid()
+            FROM generate_series(1, 5000) n;
+            ANALYZE "{{_schema}}".consumer_state; ANALYZE "{{_schema}}".inbox;
+            """
+        );
+        var backlogPlan = await ExplainAsync(headSql);
+        Assert.Contains("consumer_state_ready_head_idx", backlogPlan);
+        Assert.DoesNotContain("Seq Scan on consumer_state", backlogPlan);
+        Assert.DoesNotContain("WindowAgg", backlogPlan);
+        Assert.Matches(@"^Limit .*actual .*rows=32(\.0+)? loops=1", backlogPlan);
         var directory = Path.Combine(Directory.GetCurrentDirectory(), "artifacts");
         Directory.CreateDirectory(directory);
         await File.WriteAllTextAsync(
@@ -87,7 +102,9 @@ public sealed partial class ProcessingTests
                 + "\n\nCLEANUP\n"
                 + cleanupPlan
                 + "\n\nCLEANUP WITH 20,000 DLQ/JOURNAL LINKS\n"
-                + linkedPlan,
+                + linkedPlan
+                + "\n\n5,000 ADDITIONAL READY KEYS\n"
+                + backlogPlan,
             Token
         );
     }

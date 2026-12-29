@@ -37,7 +37,7 @@ public sealed partial class MigrationTests(PostgreSqlFixture postgres) : IAsyncL
                 )
             );
             Assert.Equal(
-                3L,
+                4L,
                 await ScalarAsync<long>($"SELECT count(*) FROM \"{_schema}\".schema_migrations")
             );
             Assert.Equal(
@@ -171,6 +171,15 @@ public sealed partial class MigrationTests(PostgreSqlFixture postgres) : IAsyncL
     )]
     [InlineData("ALTER TABLE {schema}.inbox DROP CONSTRAINT inbox_event_uk", "inbox_event_uk")]
     [InlineData("DROP INDEX {schema}.inbox_active_head_idx", "inbox_active_head_idx")]
+    [InlineData("DROP INDEX {schema}.inbox_active_received_idx", "inbox_active_received_idx")]
+    [InlineData(
+        "DROP INDEX {schema}.consumer_state_ready_head_idx",
+        "consumer_state_ready_head_idx"
+    )]
+    [InlineData(
+        "ALTER TABLE {schema}.inbox DISABLE TRIGGER inbox_refresh_head",
+        "inbox_refresh_head"
+    )]
     public async Task A_changed_schema_contract_prevents_startup(string mutation, string missing)
     {
         await InstallAsync();

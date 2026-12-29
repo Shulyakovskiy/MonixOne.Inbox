@@ -77,6 +77,12 @@ public sealed partial class MigrationTests
             )
         );
         Assert.Equal(
+            retry,
+            await ScalarAsync<DateTime>(
+                $"SELECT head_due_at FROM \"{_schema}\".consumer_state WHERE object_key = 'initialized' AND head_kind = 3 AND head_sequence = 158 AND head_id = '00000000-0000-0000-0000-000000000003'"
+            )
+        );
+        Assert.Equal(
             157,
             await ScalarAsync<long>(
                 $"SELECT last_sequence FROM \"{_schema}\".consumer_state WHERE object_key = 'initialized'"

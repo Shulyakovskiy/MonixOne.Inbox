@@ -91,6 +91,19 @@ internal static class InboxPostgreSqlCatalog
         public bool Deferrable { get; set; }
     }
 
+    [Table("pg_trigger", Schema = "pg_catalog")]
+    internal sealed class Trigger
+    {
+        [Column("tgrelid")]
+        public uint RelationOid { get; set; }
+
+        [Column("tgname"), NotNull]
+        public string Name { get; set; } = "";
+
+        [Column("tgenabled")]
+        public char Enabled { get; set; }
+    }
+
     [Table("pg_index", Schema = "pg_catalog")]
     internal sealed class Index
     {

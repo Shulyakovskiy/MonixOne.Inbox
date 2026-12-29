@@ -14,6 +14,64 @@ namespace MonixOne.Inbox.Tests;
 public sealed partial class ProcessingTests
 {
     [Fact]
+    public async Task Delayed_heads_do_not_hide_a_ready_key_beyond_the_first_page()
+    {
+        var host = HostFor();
+        for (var i = 0; i < 48; i++)
+            await SeedAsync(host, 1, $"delayed-{i}");
+        await SqlAsync(
+            $"UPDATE \"{_schema}\".inbox SET status='retry', next_attempt_at=now()+interval '1 hour', attempt_count=1"
+        );
+        await SeedAsync(host, 2, "free");
+        await SeedAsync(host, 1, "free");
+
+        Assert.True(await ProcessAsync(host));
+        Assert.True(await ProcessAsync(host));
+        Assert.False(await ProcessAsync(host));
+        Assert.Equal(new long[] { 1, 2 }, _probe.Calls.Select(x => x.Sequence));
+        Assert.Equal(
+            48,
+            await CountAsync("consumer_state", "head_kind = 3 AND head_due_at > now()")
+        );
+        Assert.Equal(
+            1,
+            await CountAsync(
+                "consumer_state",
+                "object_key = 'free' AND head_id IS NULL AND first_received_at IS NULL"
+            )
+        );
+    }
+
+    [Fact]
+    public async Task Concurrent_arrivals_keep_the_minimum_sequence_and_the_earliest_receive_time()
+    {
+        var host = HostFor();
+        await SeedAsync(host, 7);
+        await Task.WhenAll(Enumerable.Range(1, 6).Select(i => SeedAsync(host, i)));
+
+        Assert.Equal(
+            1,
+            await CountAsync(
+                "consumer_state",
+                $"head_sequence = 1 AND first_received_at = (SELECT min(received_at) FROM \"{_schema}\".inbox)"
+            )
+        );
+        for (var i = 1; i <= 7; i++)
+            Assert.True(await ProcessAsync(host));
+        Assert.Equal(
+            Enumerable.Range(1, 7).Select(i => (long)i),
+            _probe.Calls.Select(x => x.Sequence)
+        );
+        Assert.Equal(
+            1,
+            await CountAsync(
+                "consumer_state",
+                "last_sequence = 7 AND head_id IS NULL AND head_kind IS NULL"
+            )
+        );
+    }
+
+    [Fact]
     public async Task First_available_sequence_is_selected_after_persisted_startup_window_even_after_restart()
     {
         var host = HostFor(configure: h => h.StartupReorderWindow = TimeSpan.FromHours(1));
