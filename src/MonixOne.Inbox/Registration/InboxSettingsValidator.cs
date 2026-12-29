@@ -211,6 +211,13 @@ internal static class InboxSettingsValidator
             errors.Add($"{path}: MaxParallelObjects must be positive.");
         CheckInterval(settings.HandlerTimeout, $"{path}: HandlerTimeout", errors);
         CheckInterval(settings.PollInterval, $"{path}: PollInterval", errors);
+        if (settings.MaxPollInterval is { } limit)
+        {
+            if (limit < settings.PollInterval)
+                errors.Add($"{path}: MaxPollInterval must be at least PollInterval.");
+            if (limit > TimeSpan.FromMilliseconds(int.MaxValue) && limit != settings.PollInterval)
+                errors.Add($"{path}: Adaptive MaxPollInterval must not exceed {int.MaxValue} ms.");
+        }
         CheckInterval(
             settings.StartupReorderWindow,
             $"{path}: StartupReorderWindow",
