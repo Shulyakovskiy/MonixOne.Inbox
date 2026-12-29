@@ -65,8 +65,13 @@ internal sealed class InboxProcessor<TDbContext>(
                     if (context.Database.GetCommandTimeout() is { } timeout)
                         data.CommandTimeout = timeout;
                     var candidates = await CandidatesAsync(data, handler, cancellation);
-                    foreach (var candidate in candidates)
+                    // Replicas can see the same full page. Spread their first choice across
+                    // independent keys without ever reordering events within a key.
+                    var start =
+                        candidates.Count == CandidateBatch ? Random.Shared.Next(CandidateBatch) : 0;
+                    for (var i = 0; i < candidates.Count; i++)
                     {
+                        var candidate = candidates[(start + i) % candidates.Count];
                         var key = new InboxProcessingKey(
                             handler.Id,
                             candidate.Producer,
@@ -76,15 +81,21 @@ internal sealed class InboxProcessor<TDbContext>(
                         if (!running.TryAdd(key))
                             continue;
                         acquired = key;
-                        state = candidate;
                         row = await data.GetTable<InboxRow>()
                             .SchemaName(Schema)
                             .SingleOrDefaultAsyncLinqToDB(
-                                x => x.Id == candidate.InboxId,
+                                x =>
+                                    x.Id == candidate.InboxId
+                                    && (x.Status == "pending" || x.Status == "retry"),
                                 cancellation
                             );
                         if (row is null)
-                            throw new CoordinationLostException();
+                        {
+                            running.Remove(key);
+                            acquired = null;
+                            continue;
+                        }
+                        state = candidate;
                         if (row.Sequence <= state.LastSequence)
                         {
                             await CoordinateAsync(data, state, row, advance: false, cancellation);
@@ -169,110 +180,92 @@ internal sealed class InboxProcessor<TDbContext>(
         }
     }
 
+    private const int CandidateBatch = 32;
+
     internal IQueryable<Candidate> CandidatesQuery(
         DataConnection data,
         InboxHandlerRegistration<TDbContext> handler
     )
     {
-        var active = data.GetTable<InboxRow>()
-            .SchemaName(Schema)
-            .Where(x =>
-                x.HandlerId == handler.Id && (x.Status == "pending" || x.Status == "retry")
-            );
-        foreach (var key in running.Snapshot(handler.Id))
-            active = active.Where(x =>
-                x.Producer != key.Producer
-                || x.SequenceScope != key.Scope
-                || x.ObjectKey != key.ObjectKey
-            );
+        // Each branch is an ordered, bounded seek into consumer_state_ready_head_idx.
+        // Limiting only the combined result would let one delayed key hide ready work.
 
-        // DistinctBy translates to PostgreSQL DISTINCT ON; the window includes every active row of the key.
-        var heads = active
-            .Select(x => new
-            {
-                x.Id,
-                x.Producer,
-                x.SequenceScope,
-                x.ObjectKey,
-                x.Sequence,
-                x.NextAttemptAt,
-                FirstReceivedAt = Sql
-                    .Ext.Min(x.ReceivedAt)
-                    .Over()
-                    .PartitionBy(x.Producer, x.SequenceScope, x.ObjectKey)
-                    .ToValue(),
-            })
-            .OrderBy(x => x.Producer)
-            .ThenBy(x => x.SequenceScope)
-            .ThenBy(x => x.ObjectKey)
-            .ThenBy(x => x.Sequence)
-            .DistinctBy(x => new
-            {
-                x.Producer,
-                x.SequenceScope,
-                x.ObjectKey,
-            })
-            .AsCte("heads");
-        var states = data.GetTable<InboxStateRow>().SchemaName(Schema);
-        var candidates =
-            from head in heads
-            join state in states
-                on new
-                {
-                    HandlerId = handler.Id,
-                    head.Producer,
-                    head.SequenceScope,
-                    head.ObjectKey,
-                } equals new
-                {
-                    state.HandlerId,
-                    state.Producer,
-                    state.SequenceScope,
-                    state.ObjectKey,
-                }
-            where
-                head.Sequence <= state.LastSequence
-                || (
-                    (
-                        head.NextAttemptAt == null
-                        || head.NextAttemptAt <= InboxPostgreSql.TransactionTimestamp()
-                    )
-                    && (
-                        (
-                            state.LastSequence == null
-                            && head.FirstReceivedAt
+        var heads = data.GetTable<InboxStateRow>()
+            .SchemaName(Schema)
+            .Where(s => s.HandlerId == handler.Id && s.HeadId != null);
+        // TryAdd already skips local work. Only a pool larger than the page can
+        // occupy the entire page and hide a free key behind it.
+        if (handler.Processing.MaxParallelObjects > CandidateBatch)
+        {
+            foreach (var key in running.Snapshot(handler.Id))
+                heads = heads.Where(s =>
+                    s.Producer != key.Producer
+                    || s.SequenceScope != key.Scope
+                    || s.ObjectKey != key.ObjectKey
+                );
+        }
+
+        static IQueryable<InboxStateRow> Page(IQueryable<InboxStateRow> source) =>
+            source.OrderBy(s => s.HeadDueAt).ThenBy(s => s.HeadId).Take(CandidateBatch);
+
+        var startup = handler.Processing.StartupReorderWindow;
+        var gap = handler.Processing.GapTimeout;
+        var ready = Page(heads.Where(s => s.HeadKind == 0));
+        var initial = Page(
+            heads.Where(s =>
+                s.HeadKind == 1
+                && s.HeadDueAt
+                    <= InboxPostgreSql.Subtract(InboxPostgreSql.TransactionTimestamp(), startup)
+            )
+        );
+        var gaps = Page(
+            heads.Where(s =>
+                s.HeadKind == 2
+                && s.HeadDueAt
+                    <= InboxPostgreSql.Subtract(InboxPostgreSql.TransactionTimestamp(), gap)
+            )
+        );
+        // A retry may have been scheduled under a different handler policy.
+        var retries = Page(
+            heads.Where(s =>
+                s.HeadKind == 3
+                && s.HeadDueAt <= InboxPostgreSql.TransactionTimestamp()
+                && (
+                    s.LastSequence == null
+                        ? s.HeadFirstAt
+                            <= InboxPostgreSql.Subtract(
+                                InboxPostgreSql.TransactionTimestamp(),
+                                startup
+                            )
+                        : s.HeadSequence - 1 == s.LastSequence
+                            || s.HeadFirstAt
                                 <= InboxPostgreSql.Subtract(
                                     InboxPostgreSql.TransactionTimestamp(),
-                                    handler.Processing.StartupReorderWindow
+                                    gap
                                 )
-                        )
-                        || (
-                            state.LastSequence != null
-                            && (
-                                (decimal)head.Sequence == (decimal)state.LastSequence + 1m
-                                || head.FirstReceivedAt
-                                    <= InboxPostgreSql.Subtract(
-                                        InboxPostgreSql.TransactionTimestamp(),
-                                        handler.Processing.GapTimeout
-                                    )
-                            )
-                        )
-                    )
                 )
-            orderby state.UpdatedAt, head.FirstReceivedAt, head.Id
-            select new Candidate
+            )
+        );
+        return ready
+            .Concat(initial)
+            .Concat(gaps)
+            .Concat(retries)
+            .OrderBy(s => s.UpdatedAt)
+            .ThenBy(s => s.HeadFirstAt)
+            .ThenBy(s => s.HeadId)
+            .Take(CandidateBatch)
+            .Select(s => new Candidate
             {
-                InboxId = head.Id,
-                HandlerId = state.HandlerId,
-                Producer = state.Producer,
-                SequenceScope = state.SequenceScope,
-                ObjectKey = state.ObjectKey,
-                LastSequence = state.LastSequence,
-                Version = state.Version,
-                UpdatedAt = state.UpdatedAt,
-                FirstReceivedAt = head.FirstReceivedAt,
-            };
-        return candidates.Take(32);
+                InboxId = s.HeadId!.Value,
+                HandlerId = s.HandlerId,
+                Producer = s.Producer,
+                SequenceScope = s.SequenceScope,
+                ObjectKey = s.ObjectKey,
+                LastSequence = s.LastSequence,
+                Version = s.Version,
+                UpdatedAt = s.UpdatedAt,
+                FirstReceivedAt = s.HeadFirstAt!.Value,
+            });
     }
 
     private Task<List<Candidate>> CandidatesAsync(
@@ -316,6 +309,7 @@ internal sealed class InboxProcessor<TDbContext>(
                 && s.SequenceScope == state.SequenceScope
                 && s.ObjectKey == state.ObjectKey
                 && s.Version == state.Version
+                && s.HeadId == row.Id
                 && (
                     s.LastSequence == state.LastSequence
                     || (s.LastSequence == null && state.LastSequence == null)

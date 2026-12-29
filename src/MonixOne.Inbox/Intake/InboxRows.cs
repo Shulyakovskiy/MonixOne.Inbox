@@ -23,6 +23,21 @@ internal class InboxStateRow
     [Column("version")]
     public long Version { get; set; }
 
+    [Column("head_id", SkipOnInsert = true, SkipOnUpdate = true)]
+    public Guid? HeadId { get; set; }
+
+    [Column("head_sequence", SkipOnInsert = true, SkipOnUpdate = true)]
+    public long? HeadSequence { get; set; }
+
+    [Column("first_received_at", SkipOnInsert = true, SkipOnUpdate = true)]
+    public DateTimeOffset? HeadFirstAt { get; set; }
+
+    [Column("head_kind", SkipOnInsert = true, SkipOnUpdate = true)]
+    public int? HeadKind { get; set; }
+
+    [Column("head_due_at", SkipOnInsert = true, SkipOnUpdate = true)]
+    public DateTimeOffset? HeadDueAt { get; set; }
+
     [Column("updated_at", SkipOnInsert = true)]
     public DateTimeOffset UpdatedAt { get; set; }
 }

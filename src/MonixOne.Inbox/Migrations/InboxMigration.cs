@@ -7,7 +7,12 @@ namespace MonixOne.Inbox.Migrations;
 internal sealed record InboxMigration(int Version, string Name, string Sql, string Checksum)
 {
     internal static IReadOnlyList<InboxMigration> All { get; } =
-    [Load(1, "initial"), Load(2, "state_metrics"), Load(3, "optimistic_processing")];
+    [
+        Load(1, "initial"),
+        Load(2, "state_metrics"),
+        Load(3, "optimistic_processing"),
+        Load(4, "ready_heads"),
+    ];
     internal static InboxMigration Initial => All[0];
 
     private static InboxMigration Load(int version, string name)
