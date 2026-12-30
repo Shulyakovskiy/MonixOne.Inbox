@@ -72,6 +72,7 @@ internal sealed class InboxCatalog<TDbContext>
                     descriptor.HandlerType,
                     descriptor.Resolve,
                     local.Enabled ?? true,
+                    local.ConsumerStateRetention,
                     processing,
                     subscriptions.Values.ToImmutableArray()
                 )

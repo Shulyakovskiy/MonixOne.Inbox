@@ -211,6 +211,59 @@ internal sealed class InboxHistoryCleanup<TDbContext>(
                                 .DeleteAsync(cancellation);
                         }
                     }
+
+                    var states = data.GetTable<InboxStateRow>().SchemaName(schema);
+                    foreach (var handler in catalog.Handlers)
+                    {
+                        if (!handler.Enabled || handler.ConsumerStateRetention is not { } retention)
+                            continue;
+
+                        // Keep the cursor until all history for this key, including standalone DLQ, is gone.
+                        var cutoff = now - retention;
+                        var expired = states
+                            .Where(s =>
+                                s.HandlerId == handler.Id
+                                && s.HeadId == null
+                                && s.UpdatedAt < cutoff
+                                && !inbox.Any(i =>
+                                    i.HandlerId == s.HandlerId
+                                    && i.Producer == s.Producer
+                                    && i.SequenceScope == s.SequenceScope
+                                    && i.ObjectKey == s.ObjectKey
+                                )
+                                && !dlq.Any(d =>
+                                    d.HandlerId == s.HandlerId
+                                    && d.Producer == s.Producer
+                                    && d.SequenceScope == s.SequenceScope
+                                    && d.ObjectKey == s.ObjectKey
+                                )
+                            )
+                            .OrderBy(s => s.UpdatedAt)
+                            .Take(options.BatchSize)
+                            .AsPostgreSQL()
+                            .SubQueryTableHint(
+                                PostgreSQLHints.ForUpdate,
+                                PostgreSQLHints.SkipLocked
+                            )
+                            .Select(s => new
+                            {
+                                s.HandlerId,
+                                s.Producer,
+                                s.SequenceScope,
+                                s.ObjectKey,
+                            })
+                            .AsCte();
+                        deleted += await states
+                            .Where(s =>
+                                expired.Any(e =>
+                                    e.HandlerId == s.HandlerId
+                                    && e.Producer == s.Producer
+                                    && e.SequenceScope == s.SequenceScope
+                                    && e.ObjectKey == s.ObjectKey
+                                )
+                            )
+                            .DeleteAsync(cancellation);
+                    }
                     await transaction.CommitAsync(cancellation);
                     return deleted + letters.Length;
                 },

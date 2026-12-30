@@ -102,6 +102,12 @@ public sealed class InboxHandlerOptions : InboxProcessingOptions
     public bool? Enabled { get; set; }
 
     /// <summary>
+    /// Срок хранения неактивного курсора с последнего обновления. По умолчанию бессрочно.
+    /// После удаления старый sequence может быть обработан повторно.
+    /// </summary>
+    public TimeSpan? ConsumerStateRetention { get; set; }
+
+    /// <summary>
     /// Подписки по стабильному subscription_id. Нужна хотя бы одна для активного handler.
     /// Несколько подписок одного handler используют общий cursor по ключу производителя.
     /// </summary>
@@ -206,7 +212,7 @@ public sealed class InboxRetryOptions
     public TimeSpan? MaxDelay { get; set; }
 }
 
-/// <summary>Пакетная очистка терминальной истории. Cursor сохраняется без TTL.</summary>
+/// <summary>Пакетная очистка терминальной истории. По умолчанию курсоры хранятся бессрочно.</summary>
 public sealed class InboxHistoryCleanupOptions
 {
     /// <summary>Запускать фоновую очистку. Default: true.</summary>

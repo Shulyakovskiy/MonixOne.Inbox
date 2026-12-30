@@ -145,6 +145,9 @@ internal sealed record InboxSubscriptionSettings(
 /// <param name="Enabled">
 /// Запускать handler; при false транспортные и бизнес-зависимости не создаются.
 /// </param>
+/// <param name="ConsumerStateRetention">
+/// Срок хранения курсора без истории, null сохраняет курсор бессрочно.
+/// </param>
 /// <param name="Processing">
 /// Неизменяемые эффективные параметры обработки и envelope.
 /// </param>
@@ -156,6 +159,7 @@ internal sealed record InboxHandlerRegistration<TDbContext>(
     Type HandlerType,
     Func<IServiceProvider, IInboxHandler<TDbContext>> Resolve,
     bool Enabled,
+    TimeSpan? ConsumerStateRetention,
     InboxProcessingSettings Processing,
     ImmutableArray<InboxSubscriptionSettings> Subscriptions
 )

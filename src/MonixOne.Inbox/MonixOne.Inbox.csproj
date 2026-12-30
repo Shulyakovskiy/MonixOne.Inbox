@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Title>MonixOne.Inbox</Title>
     <Description>Ordered inbox for .NET 10, EF Core, PostgreSQL and NATS JetStream with transactional handlers, per-key ordering, deduplication, retries and dead-letter storage.</Description>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <IsPackable>true</IsPackable>
     <PackageId>MonixOne.Inbox</PackageId>
     <Authors>Shulyakovsky.E</Authors>
@@ -13,7 +13,7 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageTags>dotnet;inbox;PostgreSQL;NATS;JetStream;EFCore;ordered;idempotency;retry;DLQ</PackageTags>
-    <PackageReleaseNotes>Index ready events per ordering key and retain transactional cursor checks. Migration 004 backfills active keys. Stop older workers before migration and allow for table locks.</PackageReleaseNotes>
+    <PackageReleaseNotes>Optional per-handler ConsumerStateRetention. Migration 005 indexes idle cursors and may block writes while building the index.</PackageReleaseNotes>
     <PackageIcon>nuget-icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <_InboxPackageReadmePath>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/nuget/README.md</_InboxPackageReadmePath>
