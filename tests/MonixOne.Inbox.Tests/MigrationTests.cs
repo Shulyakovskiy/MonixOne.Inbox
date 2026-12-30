@@ -37,7 +37,7 @@ public sealed partial class MigrationTests(PostgreSqlFixture postgres) : IAsyncL
                 )
             );
             Assert.Equal(
-                4L,
+                5L,
                 await ScalarAsync<long>($"SELECT count(*) FROM \"{_schema}\".schema_migrations")
             );
             Assert.Equal(

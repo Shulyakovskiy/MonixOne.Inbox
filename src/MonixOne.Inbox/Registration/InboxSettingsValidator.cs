@@ -81,6 +81,8 @@ internal static class InboxSettingsValidator
         {
             CheckId(handler.Id, $"Handler '{handler.Id}'", errors);
             CheckProcessing<TDbContext>(handler.Id, handler.Processing, errors);
+            if (handler.ConsumerStateRetention <= TimeSpan.Zero)
+                errors.Add($"Handler '{handler.Id}' ConsumerStateRetention must be positive.");
             var duplicateIds = handler
                 .Subscriptions.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1);

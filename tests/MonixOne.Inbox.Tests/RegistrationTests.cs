@@ -656,6 +656,8 @@ public sealed class RegistrationTests
     [InlineData("Defaults:Retry:InitialDelay", "-00:00:01")]
     [InlineData("Defaults:Retry:MaxDelay", "00:00:00.500")]
     [InlineData("Defaults:IntakeConcurrency", "0")]
+    [InlineData("Handlers:locations:ConsumerStateRetention", "00:00:00")]
+    [InlineData("Handlers:locations:ConsumerStateRetention", "-00:00:01")]
     [InlineData("Handlers:locations:Subscriptions:locations-events:BatchSize", "0")]
     [InlineData(
         "Handlers:locations:Subscriptions:locations-events:DurableName",

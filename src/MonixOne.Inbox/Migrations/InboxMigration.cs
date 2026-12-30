@@ -12,6 +12,7 @@ internal sealed record InboxMigration(int Version, string Name, string Sql, stri
         Load(2, "state_metrics"),
         Load(3, "optimistic_processing"),
         Load(4, "ready_heads"),
+        Load(5, "consumer_state_retention"),
     ];
     internal static InboxMigration Initial => All[0];
 

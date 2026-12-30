@@ -447,6 +447,83 @@ public sealed partial class ProcessingTests
     }
 
     [Fact]
+    public async Task Cursor_cleanup_is_opt_in_per_handler_and_bounded_between_replicas()
+    {
+        var host = HostFor(secondHandler: true, configureGlobal: o =>
+        {
+            o.HistoryCleanup.BatchSize = 1;
+            o.Handlers["locations"] = new() { ConsumerStateRetention = TimeSpan.FromDays(90) };
+        });
+        await SqlAsync(
+            $"""
+            INSERT INTO "{_schema}".consumer_state
+                (handler_id, producer, sequence_scope, object_key, last_sequence, updated_at)
+            SELECT handler, 'service', 'objects', key, 1, now() - age
+            FROM (VALUES ('locations'), ('products')) h(handler)
+            CROSS JOIN (VALUES ('a', interval '100 days'), ('b', interval '100 days'),
+                               ('fresh', interval '80 days')) k(key, age)
+            """
+        );
+        Assert.Equal(0, await CleanupAsync(HostFor()));
+        var results = await Task.WhenAll(CleanupAsync(host), CleanupAsync(host));
+        Assert.Equal(new[] { 1, 1 }, results);
+        Assert.Equal(0, await CleanupAsync(host));
+        Assert.Equal(3, await CountAsync("consumer_state", "handler_id = 'products'"));
+        Assert.Equal(2, await CountAsync("consumer_state", "object_key = 'fresh'"));
+    }
+
+    [Fact]
+    public async Task Cursor_cleanup_respects_standalone_DLQ_until_it_expires()
+    {
+        var host = HostFor(configure: h => h.ConsumerStateRetention = TimeSpan.FromDays(90));
+        await SeedAsync(host, 1);
+        Assert.True(await ProcessAsync(host));
+        await AgeHistoryAsync();
+        await SaveRawAsync(host, [0xff]);
+        await SqlAsync(
+            $"""
+            UPDATE "{_schema}".consumer_state SET updated_at = now() - interval '100 days';
+            UPDATE "{_schema}".inbox_dlq d SET producer = s.producer,
+                sequence_scope = s.sequence_scope, object_key = s.object_key
+            FROM "{_schema}".consumer_state s WHERE s.handler_id = d.handler_id
+            """
+        );
+        Assert.Equal(1, await CleanupAsync(host));
+        Assert.Equal(0, await CountAsync("inbox"));
+        Assert.Equal(1, await CountAsync("consumer_state"));
+        await SqlAsync(
+            $"UPDATE \"{_schema}\".inbox_dlq SET created_at = now() - interval '100 days'"
+        );
+        Assert.Equal(2, await CleanupAsync(host));
+        Assert.Equal(0, await CountAsync("consumer_state"));
+    }
+
+    [Fact]
+    public async Task Cursor_cleanup_waits_for_history_and_active_work()
+    {
+        var host = HostFor(configure: h => h.ConsumerStateRetention = TimeSpan.FromDays(90));
+        await SeedAsync(host, 1);
+        Assert.True(await ProcessAsync(host));
+        await SqlAsync(
+            $"UPDATE \"{_schema}\".consumer_state SET updated_at = now() - interval '100 days'"
+        );
+        Assert.Equal(0, await CleanupAsync(host));
+        await SeedAsync(host, 2);
+        await AgeHistoryAsync();
+        Assert.Equal(1, await CleanupAsync(host));
+        Assert.Equal(1, await CountAsync("consumer_state"));
+        Assert.True(await ProcessAsync(host));
+        await AgeHistoryAsync();
+        Assert.Equal(1, await CleanupAsync(host));
+        Assert.Equal(1, await CountAsync("consumer_state", "last_sequence = 2"));
+        await SqlAsync(
+            $"UPDATE \"{_schema}\".consumer_state SET updated_at = now() - interval '100 days'"
+        );
+        Assert.Equal(1, await CleanupAsync(host));
+        Assert.Equal(0, await CountAsync("consumer_state"));
+    }
+
+    [Fact]
     public async Task Invalid_message_does_not_advance_cursor_and_the_next_number_uses_the_normal_gap_window()
     {
         var host = HostFor(configure: h => h.GapTimeout = TimeSpan.FromHours(1));

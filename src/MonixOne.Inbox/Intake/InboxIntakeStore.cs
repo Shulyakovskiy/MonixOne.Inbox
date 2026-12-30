@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using LinqToDB;
 using LinqToDB.Data;
+using LinqToDB.DataProvider.PostgreSQL;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -149,19 +150,18 @@ internal sealed class InboxIntakeStore<TDbContext>(
         var schema = catalog.Settings.Schema;
         var metadata = parsed.Metadata!;
         var rows = data.GetTable<InboxRow>().SchemaName(schema);
-        // Existing keys are read without touching their row. An insert race is handled by uniqueness.
-        if (
-            !await data.GetTable<InboxStateRow>()
-                .SchemaName(schema)
-                .AnyAsyncLinqToDB(
-                    x =>
-                        x.HandlerId == handler.Id
-                        && x.Producer == metadata.Producer
-                        && x.SequenceScope == metadata.SequenceScope
-                        && x.ObjectKey == metadata.ObjectKey,
-                    token
-                )
-        )
+        IQueryable<InboxStateRow> state = data.GetTable<InboxStateRow>()
+            .SchemaName(schema)
+            .Where(x =>
+                x.HandlerId == handler.Id
+                && x.Producer == metadata.Producer
+                && x.SequenceScope == metadata.SequenceScope
+                && x.ObjectKey == metadata.ObjectKey
+            );
+        // Prevent cleanup between the existence check and the inbox FK insert.
+        if (handler.ConsumerStateRetention is not null)
+            state = state.AsPostgreSQL().SubQueryTableHint(PostgreSQLHints.ForKeyShare);
+        if (!await state.AnyAsyncLinqToDB(token))
         {
             data.NextQueryHints.Add("ON CONFLICT DO NOTHING");
             await data.InsertAsync(
